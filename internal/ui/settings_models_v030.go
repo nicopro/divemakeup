@@ -48,6 +48,8 @@ type V030ModelSection struct {
 	TTSBaseURL      *ui.Signal[string]
 	TTSModel        *ui.Signal[string]
 	TTSVoice        *ui.Signal[string]
+	TTSSpeed        *ui.Signal[float64]
+	RealtimeVoice   *ui.Signal[string]
 
 	// Planner CLI Bridge (ADR-0006, executed solely in cmd/dive-runtime)
 	PlannerCLIBridge           *ui.Signal[string]
@@ -118,6 +120,8 @@ func NewV030ModelSection(cfg config.Config) *V030ModelSection {
 		TTSBaseURL:                 ui.NewSignal(defaultIfEmpty(cfg.Speech.TTSBaseURL, config.DefaultTTSBaseURL)),
 		TTSModel:                   ui.NewSignal(defaultIfEmpty(cfg.Speech.TTSModel, config.DefaultTTSModel)),
 		TTSVoice:                   ui.NewSignal(defaultIfEmpty(cfg.Speech.TTSVoice, config.DefaultTTSVoice)),
+		TTSSpeed:                   ui.NewSignal(cfg.Speech.TTSSpeed),
+		RealtimeVoice:              ui.NewSignal(strings.TrimSpace(cfg.Speech.RealtimeVoice)),
 		PlannerCLIBridge:           ui.NewSignal(cliBridge),
 		PlannerCLIBridgeModel:      ui.NewSignal(cliBridgeModel),
 		PlannerCLIBridgeTier2OptIn: ui.NewSignal(cliBridgeTier2),
@@ -231,6 +235,8 @@ func (m *V030ModelSection) SyncFromConfig(cfg config.Config) {
 	m.TTSBaseURL.Set(defaultIfEmpty(cfg.Speech.TTSBaseURL, config.DefaultTTSBaseURL))
 	m.TTSModel.Set(defaultIfEmpty(cfg.Speech.TTSModel, config.DefaultTTSModel))
 	m.TTSVoice.Set(defaultIfEmpty(cfg.Speech.TTSVoice, config.DefaultTTSVoice))
+	m.TTSSpeed.Set(cfg.Speech.TTSSpeed)
+	m.RealtimeVoice.Set(strings.TrimSpace(cfg.Speech.RealtimeVoice))
 	cliBridge := string(cfg.Planner.CLIBridge)
 	cliBridgeModel := strings.TrimSpace(cfg.Planner.CLIBridgeModel)
 	cliBridgeTier2 := cfg.Planner.CLIBridgeTier2OptIn
@@ -308,6 +314,8 @@ func (m *V030ModelSection) ApplyToConfig(cfg *config.Config) {
 	cfg.Speech.TTSBaseURL = strings.TrimSpace(m.TTSBaseURL.Get())
 	cfg.Speech.TTSModel = strings.TrimSpace(m.TTSModel.Get())
 	cfg.Speech.TTSVoice = strings.TrimSpace(m.TTSVoice.Get())
+	cfg.Speech.TTSSpeed = m.TTSSpeed.Get()
+	cfg.Speech.RealtimeVoice = strings.TrimSpace(m.RealtimeVoice.Get())
 	if buildflags.IsStoreBuild() {
 		cfg.Planner.CLIBridge = config.CLIBridgeNone
 		cfg.Planner.CLIBridgeModel = ""

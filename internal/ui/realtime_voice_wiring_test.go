@@ -2,7 +2,10 @@ package ui
 
 import (
 	"reflect"
+	"strings"
 	"testing"
+
+	mygoui "github.com/egoist/mygo/ui"
 
 	"github.com/web-casa/divemakeup/internal/config"
 )
@@ -61,5 +64,105 @@ func TestDefaultProviderBuilderWiresRealtimeVoice(t *testing.T) {
 				t.Fatalf("provider %s opts.Voice = %q, want %q", tc.provider, got, tc.wantVoice)
 			}
 		})
+	}
+}
+
+func TestDefaultProviderBuilderInjectsSpeakingSpeedDirective(t *testing.T) {
+	secrets := config.NewMemorySecretStore()
+
+	cfgNormal := config.DefaultConfig()
+	cfgNormal.Provider.Active = config.ProviderGemini
+	cfgNormal.Speech.TTSSpeed = 1.0
+	polNormal, err := config.BuildSessionPolicy(config.SessionPolicyInput{
+		Config:          cfgNormal,
+		SessionID:       "sess-speed-normal",
+		Epoch:           1,
+		PinnedDisplayID: "display-1",
+	})
+	if err != nil {
+		t.Fatalf("BuildSessionPolicy normal: %v", err)
+	}
+	provNormal, err := defaultProviderBuilderWithSTTOverrideAndConfig(polNormal, secrets, nil, "", "", "", nil)
+	if err != nil {
+		t.Fatalf("builder normal: %v", err)
+	}
+	dirNormal := reflect.ValueOf(provNormal).Elem().FieldByName("opts").FieldByName("LanguageDirective").String()
+	if strings.Contains(dirNormal, "Speaking pace:") {
+		t.Fatalf("1.0x speed must not inject Speaking pace directive, got %q", dirNormal)
+	}
+
+	cfgFast := cfgNormal.Clone()
+	cfgFast.Speech.TTSSpeed = 1.5
+	polFast, err := config.BuildSessionPolicy(config.SessionPolicyInput{
+		Config:          cfgFast,
+		SessionID:       "sess-speed-fast",
+		Epoch:           1,
+		PinnedDisplayID: "display-1",
+	})
+	if err != nil {
+		t.Fatalf("BuildSessionPolicy fast: %v", err)
+	}
+	provFast, err := defaultProviderBuilderWithSTTOverrideAndConfig(polFast, secrets, nil, "", "", "", nil)
+	if err != nil {
+		t.Fatalf("builder fast: %v", err)
+	}
+	dirFast := reflect.ValueOf(provFast).Elem().FieldByName("opts").FieldByName("LanguageDirective").String()
+	if !strings.Contains(dirFast, "Speaking pace:") || !strings.Contains(dirFast, "1.5x") {
+		t.Fatalf("1.5x speed must inject Speaking pace directive into LanguageDirective, got %q", dirFast)
+	}
+}
+
+func TestSettingsV030VoiceAndSpeedRoundTrip(t *testing.T) {
+	// Clean SettingsState preserves both DefaultConfig() (1.0) and legacy TTSSpeed == 0 without spurious dirty diffs.
+	seed, err := NewSettingsState(mygoui.NewSignal(LangEN), config.DefaultConfig(), false, nil).BuildConfig()
+	if err != nil {
+		t.Fatalf("seed BuildConfig: %v", err)
+	}
+	for _, initSpeed := range []float64{1.0, 0} {
+		cfgDef := seed.Clone()
+		cfgDef.Provider.Active = config.ProviderGemini
+		cfgDef.Speech.TTSSpeed = initSpeed
+		st := NewSettingsState(mygoui.NewSignal(LangEN), cfgDef, false, nil)
+		if st.hasUnsavedPrimaryDraftChanges() {
+			cand, bErr := st.BuildConfig()
+			t.Fatalf("clean SettingsState with TTSSpeed=%v reported unsaved changes (err=%v speechEqual=%v)", initSpeed, bErr, cand.Speech == cfgDef.Speech)
+		}
+		if got := st.V030.RealtimeVoice.Peek(); got != config.DefaultTTSVoice {
+			t.Fatalf("clean DefaultConfig RealtimeVoice UI signal = %q, want %q", got, config.DefaultTTSVoice)
+		}
+		if got := st.V030.TTSSpeed.Peek(); got != initSpeed {
+			t.Fatalf("TTSSpeed UI signal = %v, want %v", got, initSpeed)
+		}
+		roundTrip := cfgDef.Clone()
+		st.V030.ApplyToConfig(&roundTrip)
+		if roundTrip.Speech != cfgDef.Speech {
+			t.Fatalf("clean ApplyToConfig (speed=%v) mutated Speech: got %+v, want %+v", initSpeed, roundTrip.Speech, cfgDef.Speech)
+		}
+	}
+
+	// Editing signals persists cleanly into Config and syncs back symmetrically.
+	cfgDef := config.DefaultConfig()
+	cfgDef.Provider.Active = config.ProviderGemini
+	sec := NewV030ModelSection(cfgDef)
+	sec.RealtimeVoice.Set("Zephyr")
+	sec.TTSSpeed.Set(1.5)
+	out := cfgDef.Clone()
+	sec.ApplyToConfig(&out)
+	if out.Speech.RealtimeVoice != "Zephyr" {
+		t.Fatalf("ApplyToConfig RealtimeVoice = %q, want Zephyr", out.Speech.RealtimeVoice)
+	}
+	if out.Speech.TTSSpeed != 1.5 {
+		t.Fatalf("ApplyToConfig TTSSpeed = %v, want 1.5", out.Speech.TTSSpeed)
+	}
+	if err := out.Validate(); err != nil {
+		t.Fatalf("Validate after ApplyToConfig: %v", err)
+	}
+
+	sec.SyncFromConfig(out)
+	if got := sec.RealtimeVoice.Peek(); got != "Zephyr" {
+		t.Fatalf("SyncFromConfig RealtimeVoice = %q, want Zephyr", got)
+	}
+	if got := sec.TTSSpeed.Peek(); got != 1.5 {
+		t.Fatalf("SyncFromConfig TTSSpeed = %v, want 1.5", got)
 	}
 }

@@ -340,6 +340,9 @@ func defaultProviderBuilderWithSTTOverrideAndConfig(
 		if style := config.ResponseStyleFor(policy.TurnStyle(), policy.DecisionVerifyMode()).Directive(); style != "" {
 			langDirective = strings.TrimSpace(style + "\n\n" + langDirective)
 		}
+		if pace := config.SpeakingSpeedDirective(policy.Speech().TTSSpeed); pace != "" {
+			langDirective = strings.TrimSpace(pace + "\n\n" + langDirective)
+		}
 	}
 	if strings.TrimSpace(cfgPath) != "" {
 		if instrPath := config.DefaultInstructionsPath(cfgPath); instrPath != "" {

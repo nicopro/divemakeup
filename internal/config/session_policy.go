@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -466,6 +467,9 @@ func computePolicyHash(p SessionPolicy) string {
 	}
 	if rv := strings.TrimSpace(p.speech.RealtimeVoice); rv != "" {
 		writeStr("realtime_voice", rv)
+	}
+	if sp := p.speech.TTSSpeed; sp > 0 && sp != 1.0 {
+		writeStr("tts_speed", strconv.FormatFloat(sp, 'f', -1, 64))
 	}
 	writeStr("endpoint", p.endpoint)
 	if p.provider == ProviderCustom {

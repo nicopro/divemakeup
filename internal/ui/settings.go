@@ -3736,6 +3736,98 @@ func renderVoiceTab(state *SettingsState, c Copy) {
 			ui.Switch(state.HandsFree, "").Label(c.SettingsHandsFree)
 		})
 	})
+
+	// Reply Voice & Speaking Speed card (Realtime presets + custom voice ID + unified speed control).
+	if state.V030 != nil {
+		renderTutorVoiceAndSpeedCard(state)
+	}
+}
+
+func realtimeVoicePresetsForProvider(p config.ProviderID) (presets []string, defaultVoice string) {
+	switch p {
+	case config.ProviderGemini:
+		return []string{"Puck", "Aoede", "Kore", "Zephyr", "Leda", "Charon", "Fenrir", "Orus"}, "Puck"
+	case config.ProviderOpenAI:
+		return []string{"alloy", "ash", "ballad", "coral", "echo", "sage", "shimmer", "verse"}, config.DefaultTTSVoice
+	case config.ProviderQwen:
+		return []string{"Tina", "Cherry", "Serena", "Ethan", "Chelsie"}, "Tina"
+	case config.ProviderDoubao:
+		return nil, config.DefaultDoubaoVoice
+	default:
+		return nil, config.DefaultTTSVoice
+	}
+}
+
+func renderTutorVoiceAndSpeedCard(state *SettingsState) {
+	ui.Dynamic(func() {
+		curLang := state.Lang.Get()
+		curProv := config.ProviderID(strings.TrimSpace(signalStr(state.Provider)))
+		if curProv == config.ProviderCustom && !state.V030.TTSEnabled.Get() {
+			return
+		}
+		presets, defVoice := realtimeVoicePresetsForProvider(curProv)
+
+		voiceSig := state.V030.RealtimeVoice
+		if curProv == config.ProviderDoubao && state.DoubaoVoice != nil {
+			voiceSig = state.DoubaoVoice
+		} else if curProv == config.ProviderCustom {
+			voiceSig = state.V030.TTSVoice
+		}
+
+		ui.Column().Style(styleCard).Children(func() {
+			ui.Text(v092Label(curLang, "voice_tutor_card_title")).Style(styleBodyLabel)
+
+			curVoice := strings.TrimSpace(voiceSig.Get())
+			effectiveVoice := curVoice
+			if effectiveVoice == "" || (curProv != config.ProviderOpenAI && curProv != config.ProviderCustom && strings.EqualFold(effectiveVoice, config.DefaultTTSVoice)) {
+				effectiveVoice = defVoice
+			}
+
+			ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
+				ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(10)).Children(func() {
+					ui.Text(v092Label(curLang, "voice_preset_label")).Style(styleBodyLabel)
+					ui.Spacer()
+					ui.TextInput(voiceSig).Placeholder(defVoice).Style(ccInputStyle, s.Width(200)).Label(v092Label(curLang, "voice_preset_label"))
+				})
+				if len(presets) > 0 {
+					ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Wrap(true)).Children(func() {
+						for _, preset := range presets {
+							v := preset
+							renderPresetChipStyled(v, strings.EqualFold(effectiveVoice, v), false, func() {
+								voiceSig.Set(v)
+							})
+						}
+					})
+				}
+				ui.Text(v092Label(curLang, "voice_preset_hint")).Style(styleMutedCaption)
+			})
+
+			renderGlacierDivider()
+
+			curSpeed := state.V030.TTSSpeed.Get()
+			if curSpeed <= 0 {
+				curSpeed = 1
+			}
+			ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+				ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(10), s.Wrap(true)).Children(func() {
+					ui.Text(v092Label(curLang, "voice_speed_label")).Style(styleBodyLabel)
+					ui.Spacer()
+					renderSegmentedControl([]struct{ Value, Label string }{
+						{"0.85", "0.85x"},
+						{"1", "1.0x"},
+						{"1.25", "1.25x"},
+						{"1.5", "1.5x"},
+						{"1.75", "1.75x"},
+					}, strconv.FormatFloat(curSpeed, 'f', -1, 64), func(val string) {
+						if v, err := strconv.ParseFloat(val, 64); err == nil {
+							state.V030.TTSSpeed.Set(v)
+						}
+					})
+				})
+				ui.Text(v092Label(curLang, "voice_speed_hint")).Style(styleMutedCaption)
+			})
+		})
+	})
 }
 
 func renderExecutionSafetyCard(state *SettingsState) {
