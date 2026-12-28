@@ -29,6 +29,7 @@ type SessionPolicy struct {
 	provider                     ProviderID
 	region                       QwenRegion
 	model                        string
+	doubaoVoice                  string
 	endpoint                     string
 	customProtocol               CustomProtocol
 	disableThinking              bool
@@ -157,6 +158,7 @@ func BuildSessionPolicy(in SessionPolicyInput) (SessionPolicy, error) {
 		provider:                     in.Config.Provider.Active,
 		region:                       in.Config.Provider.QwenRegion,
 		model:                        in.Config.Provider.ActiveModel(),
+		doubaoVoice:                  strings.TrimSpace(in.Config.Provider.DoubaoVoice),
 		endpoint:                     endpoint,
 		customProtocol:               in.Config.Provider.EffectiveCustomProtocol(),
 		disableThinking:              in.Config.Provider.DisableThinking,
@@ -212,6 +214,7 @@ func (p SessionPolicy) CreatedAt() time.Time           { return p.createdAt }
 func (p SessionPolicy) Provider() ProviderID           { return p.provider }
 func (p SessionPolicy) Region() QwenRegion             { return p.region }
 func (p SessionPolicy) Model() string                  { return p.model }
+func (p SessionPolicy) DoubaoVoice() string            { return p.doubaoVoice }
 func (p SessionPolicy) Endpoint() string               { return p.endpoint }
 func (p SessionPolicy) CustomProtocol() CustomProtocol { return p.customProtocol }
 func (p SessionPolicy) DisableThinking() bool          { return p.disableThinking }
@@ -324,7 +327,7 @@ func (p SessionPolicy) RequiresReauthorization(next SessionPolicy) (bool, []stri
 	if p.decisionStrategy != next.decisionStrategy || p.decisionBackend != next.decisionBackend || p.decisionModel != next.decisionModel || p.decisionEndpoint != next.decisionEndpoint {
 		diffs = append(diffs, "decision_model")
 	}
-	if p.speech != next.speech {
+	if p.speech != next.speech || (p.provider == ProviderDoubao && p.doubaoVoice != next.doubaoVoice) {
 		diffs = append(diffs, "speech_model")
 	}
 	if p.grounding != next.grounding {
@@ -458,6 +461,12 @@ func computePolicyHash(p SessionPolicy) string {
 	writeStr("provider", string(p.provider))
 	writeStr("region", string(p.region))
 	writeStr("model", p.model)
+	if p.provider == ProviderDoubao && p.doubaoVoice != "" {
+		writeStr("doubao_voice", p.doubaoVoice)
+	}
+	if rv := strings.TrimSpace(p.speech.RealtimeVoice); rv != "" {
+		writeStr("realtime_voice", rv)
+	}
 	writeStr("endpoint", p.endpoint)
 	if p.provider == ProviderCustom {
 		writeStr("custom_protocol", string(p.customProtocol))

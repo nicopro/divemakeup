@@ -354,6 +354,11 @@ func defaultProviderBuilderWithSTTOverrideAndConfig(
 			}
 		}
 	}
+	realtimeVoice := strings.TrimSpace(policy.Speech().RealtimeVoice)
+	nonOpenAIVoice := realtimeVoice
+	if strings.EqualFold(nonOpenAIVoice, config.DefaultTTSVoice) {
+		nonOpenAIVoice = ""
+	}
 	switch policy.Provider() {
 	case config.ProviderMock:
 		return mockprov.NewProvider(mockprov.Options{
@@ -366,6 +371,7 @@ func defaultProviderBuilderWithSTTOverrideAndConfig(
 		return qwen.NewProvider(qwen.Options{
 			Secrets:           secrets,
 			Budget:            budget,
+			Voice:             nonOpenAIVoice,
 			LanguageDirective: langDirective,
 		})
 	case config.ProviderGemini:
@@ -375,6 +381,7 @@ func defaultProviderBuilderWithSTTOverrideAndConfig(
 		return gemini.NewProvider(gemini.Options{
 			Secrets:           secrets,
 			Budget:            budget,
+			Voice:             nonOpenAIVoice,
 			LanguageDirective: langDirective,
 		})
 	case config.ProviderOpenAI:
@@ -384,15 +391,21 @@ func defaultProviderBuilderWithSTTOverrideAndConfig(
 		return openaiprov.NewProvider(openaiprov.Options{
 			Secrets:           secrets,
 			Budget:            budget,
+			Voice:             realtimeVoice,
 			LanguageDirective: langDirective,
 		})
 	case config.ProviderDoubao:
 		if secrets == nil {
 			return nil, config.ErrSecretStoreUnsupported
 		}
+		doubaoVoice := policy.DoubaoVoice()
+		if doubaoVoice == "" || (doubaoVoice == config.DefaultDoubaoVoice && nonOpenAIVoice != "") {
+			doubaoVoice = nonOpenAIVoice
+		}
 		return doubaoprov.NewProvider(doubaoprov.Options{
 			Secrets:           secrets,
 			Budget:            budget,
+			Voice:             doubaoVoice,
 			LanguageDirective: langDirective,
 		})
 	case config.ProviderCustom:

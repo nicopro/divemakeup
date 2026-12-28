@@ -798,6 +798,9 @@ func buildPlatformConfigPatch(base Config, platform PlatformID, region string, c
 		cfg.Provider.QwenRegion = qwenRegion
 		cfg.Provider.QwenModel = qwenModel
 		cfg.Provider.WorkspaceID = trimWS
+		if base.Provider.Active != ProviderQwen {
+			cfg.Speech.RealtimeVoice = ""
+		}
 		cfg.Decision.Strategy = DecisionStrategyLocalFirst
 		cfg.Decision.Backend = DecisionBackendStructured
 		cfg.Decision.StructuredURL = baseURL
@@ -825,6 +828,9 @@ func buildPlatformConfigPatch(base Config, platform PlatformID, region string, c
 		}
 		cfg.Provider.Active = ProviderGemini
 		cfg.Provider.GeminiModel = geminiModel
+		if base.Provider.Active != ProviderGemini {
+			cfg.Speech.RealtimeVoice = ""
+		}
 		cfg.Decision.Strategy = DecisionStrategyLocalFirst
 		cfg.Decision.Backend = spec.DecisionBackend
 		cfg.Decision.GeminiModel = spec.DecisionModel
@@ -869,6 +875,9 @@ func buildPlatformConfigPatch(base Config, platform PlatformID, region string, c
 		cfg.Speech.TTSBaseURL = spec.DefaultBaseURL
 		cfg.Speech.TTSModel = spec.TTSModel
 		cfg.Speech.TTSVoice = DefaultTTSVoice
+		if base.Provider.Active != ProviderOpenAI {
+			cfg.Speech.RealtimeVoice = DefaultTTSVoice
+		}
 		roleCodes = []ActivatedRoleCode{
 			RoleCodeRealtimeVoiceScreen,
 			RoleCodeDecision,
@@ -891,6 +900,9 @@ func buildPlatformConfigPatch(base Config, platform PlatformID, region string, c
 		cfg.Provider.Active = ProviderDoubao
 		cfg.Provider.DoubaoModel = doubaoModel
 		cfg.Provider.DoubaoVoice = DefaultDoubaoVoice
+		if base.Provider.Active != ProviderDoubao {
+			cfg.Speech.RealtimeVoice = ""
+		}
 		cfg.Decision.Strategy = DecisionStrategyLocalFirst
 		cfg.Decision.Backend = DecisionBackendLocal
 		roleCodes = []ActivatedRoleCode{
