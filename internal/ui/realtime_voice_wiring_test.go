@@ -2,8 +2,8 @@ package ui
 
 import (
 	"reflect"
-	"strings"
 	"testing"
+	"time"
 
 	mygoui "github.com/egoist/mygo/ui"
 
@@ -67,48 +67,32 @@ func TestDefaultProviderBuilderWiresRealtimeVoice(t *testing.T) {
 	}
 }
 
-func TestDefaultProviderBuilderInjectsSpeakingSpeedDirective(t *testing.T) {
-	secrets := config.NewMemorySecretStore()
+type recordingRateSink struct {
+	rate float64
+}
 
-	cfgNormal := config.DefaultConfig()
-	cfgNormal.Provider.Active = config.ProviderGemini
-	cfgNormal.Speech.TTSSpeed = 1.0
-	polNormal, err := config.BuildSessionPolicy(config.SessionPolicyInput{
-		Config:          cfgNormal,
-		SessionID:       "sess-speed-normal",
-		Epoch:           1,
-		PinnedDisplayID: "display-1",
-	})
-	if err != nil {
-		t.Fatalf("BuildSessionPolicy normal: %v", err)
-	}
-	provNormal, err := defaultProviderBuilderWithSTTOverrideAndConfig(polNormal, secrets, nil, "", "", "", nil)
-	if err != nil {
-		t.Fatalf("builder normal: %v", err)
-	}
-	dirNormal := reflect.ValueOf(provNormal).Elem().FieldByName("opts").FieldByName("LanguageDirective").String()
-	if strings.Contains(dirNormal, "Speaking pace:") {
-		t.Fatalf("1.0x speed must not inject Speaking pace directive, got %q", dirNormal)
-	}
+func (s *recordingRateSink) BeginTurn(uint64) error         { return nil }
+func (s *recordingRateSink) PushPCM16(uint64, []byte) error { return nil }
+func (s *recordingRateSink) FinishTurn(uint64)              {}
+func (s *recordingRateSink) Interrupt(uint64) error         { return nil }
+func (s *recordingRateSink) PlayedDuration() time.Duration  { return 0 }
+func (s *recordingRateSink) SetPlaybackRate(r float64)      { s.rate = r }
 
-	cfgFast := cfgNormal.Clone()
-	cfgFast.Speech.TTSSpeed = 1.5
-	polFast, err := config.BuildSessionPolicy(config.SessionPolicyInput{
-		Config:          cfgFast,
-		SessionID:       "sess-speed-fast",
-		Epoch:           1,
-		PinnedDisplayID: "display-1",
-	})
-	if err != nil {
-		t.Fatalf("BuildSessionPolicy fast: %v", err)
+func TestSyncAudioSinkPlaybackRate(t *testing.T) {
+	inner := &recordingRateSink{}
+	duck := newDuckingAudioSink(inner)
+
+	syncAudioSinkPlaybackRate(duck, config.ProviderGemini, 1.5)
+	if inner.rate != 1.5 {
+		t.Fatalf("Gemini 1.5x rate = %v, want 1.5", inner.rate)
 	}
-	provFast, err := defaultProviderBuilderWithSTTOverrideAndConfig(polFast, secrets, nil, "", "", "", nil)
-	if err != nil {
-		t.Fatalf("builder fast: %v", err)
+	syncAudioSinkPlaybackRate(duck, config.ProviderCustom, 1.5)
+	if inner.rate != 1.0 {
+		t.Fatalf("Custom provider must stay 1.0x (avoid double-scaling HTTP TTS), got %v", inner.rate)
 	}
-	dirFast := reflect.ValueOf(provFast).Elem().FieldByName("opts").FieldByName("LanguageDirective").String()
-	if !strings.Contains(dirFast, "Speaking pace:") || !strings.Contains(dirFast, "1.5x") {
-		t.Fatalf("1.5x speed must inject Speaking pace directive into LanguageDirective, got %q", dirFast)
+	syncAudioSinkPlaybackRate(duck, config.ProviderOpenAI, 0)
+	if inner.rate != 1.0 {
+		t.Fatalf("unset speed (0) must fall back to 1.0, got %v", inner.rate)
 	}
 }
 

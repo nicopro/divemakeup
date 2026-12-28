@@ -340,9 +340,6 @@ func defaultProviderBuilderWithSTTOverrideAndConfig(
 		if style := config.ResponseStyleFor(policy.TurnStyle(), policy.DecisionVerifyMode()).Directive(); style != "" {
 			langDirective = strings.TrimSpace(style + "\n\n" + langDirective)
 		}
-		if pace := config.SpeakingSpeedDirective(policy.Speech().TTSSpeed); pace != "" {
-			langDirective = strings.TrimSpace(pace + "\n\n" + langDirective)
-		}
 	}
 	if strings.TrimSpace(cfgPath) != "" {
 		if instrPath := config.DefaultInstructionsPath(cfgPath); instrPath != "" {
@@ -2263,6 +2260,7 @@ func (c *SessionCore) commitConfigWhileTransitioning(clean config.Config) (reaut
 	if c.activeEngine != nil {
 		c.activeEngine.SetResponseStyle(config.ResponseStyleFor(clean.Audio.EffectiveTurnStyle(), clean.Decision.EffectiveVerifyMode()))
 	}
+	syncAudioSinkPlaybackRate(c.audio, clean.Provider.Active, clean.Speech.TTSSpeed)
 
 	var oldEngine *tutor.TutorEngine
 	var staleSandboxEngine *tutor.TutorEngine
@@ -2480,6 +2478,7 @@ func (c *SessionCore) StartSandboxSession(ctx context.Context, sandboxID string)
 	if err != nil {
 		return err
 	}
+	syncAudioSinkPlaybackRate(c.audio, pol.Provider(), pol.Speech().TTSSpeed)
 	eng, err := tutor.NewTutorEngine(tutor.Options{
 		Policy:          pol,
 		Provider:        prov,
@@ -2773,6 +2772,7 @@ func (c *SessionCore) StartLiveSession(ctx context.Context) error {
 		return err
 	}
 
+	syncAudioSinkPlaybackRate(c.audio, pol.Provider(), pol.Speech().TTSSpeed)
 	eng, err := tutor.NewTutorEngine(tutor.Options{
 		Policy:          pol,
 		Provider:        prov,

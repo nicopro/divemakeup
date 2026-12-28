@@ -1,10 +1,6 @@
 package config
 
-import (
-	"math"
-	"strings"
-	"testing"
-)
+import "testing"
 
 func TestSessionPolicyVoiceBoundaryAndPlatformSwitchReset(t *testing.T) {
 	// 1. Changing Speech.RealtimeVoice triggers RequiresReauthorization and changes PolicyHash.
@@ -83,22 +79,7 @@ func TestSessionPolicyVoiceBoundaryAndPlatformSwitchReset(t *testing.T) {
 	}
 }
 
-func TestSpeakingSpeedDirectiveAndPolicyHash(t *testing.T) {
-	for _, neutral := range []float64{0, -1, 1.0, 1.02, 0.98, math.NaN(), math.Inf(1)} {
-		if got := SpeakingSpeedDirective(neutral); got != "" {
-			t.Fatalf("SpeakingSpeedDirective(%v) = %q, want empty", neutral, got)
-		}
-	}
-	if got := SpeakingSpeedDirective(0.85); !strings.Contains(got, "slow") || !strings.Contains(got, "0.85x") {
-		t.Fatalf("SpeakingSpeedDirective(0.85) = %q", got)
-	}
-	if got := SpeakingSpeedDirective(1.25); !strings.Contains(got, "1.25x") {
-		t.Fatalf("SpeakingSpeedDirective(1.25) = %q", got)
-	}
-	if got := SpeakingSpeedDirective(1.5); !strings.Contains(got, "brisk") || !strings.Contains(got, "1.5x") {
-		t.Fatalf("SpeakingSpeedDirective(1.5) = %q", got)
-	}
-
+func TestSpeakingSpeedPolicyHash(t *testing.T) {
 	cfg1 := DefaultConfig()
 	cfg1.Provider.Active = ProviderGemini
 	cfg1.Speech.TTSSpeed = 1.0

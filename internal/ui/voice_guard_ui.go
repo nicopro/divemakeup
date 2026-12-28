@@ -6,6 +6,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/web-casa/divemakeup/internal/config"
 	"github.com/web-casa/divemakeup/internal/engine/tutor"
 )
 
@@ -49,6 +50,30 @@ func (d *duckingAudioSink) Gain() float32 {
 		return 1.0
 	}
 	return math.Float32frombits(d.bits.Load())
+}
+
+// SetPlaybackRate forwards pitch-preserving playback tempo to the underlying audio sink when supported.
+func (d *duckingAudioSink) SetPlaybackRate(rate float64) {
+	if d == nil || d.inner == nil {
+		return
+	}
+	if setter, ok := d.inner.(interface{ SetPlaybackRate(float64) }); ok {
+		setter.SetPlaybackRate(rate)
+	}
+}
+
+// syncAudioSinkPlaybackRate applies pitch-preserving WSOLA tempo to Realtime providers while
+// keeping ProviderCustom at 1.0x so standalone HTTP TTS is never double-scaled.
+func syncAudioSinkPlaybackRate(sink tutor.AudioSink, provider config.ProviderID, speed float64) {
+	setter, ok := sink.(interface{ SetPlaybackRate(float64) })
+	if !ok || setter == nil {
+		return
+	}
+	rate := 1.0
+	if provider != config.ProviderCustom && speed > 0 {
+		rate = speed
+	}
+	setter.SetPlaybackRate(rate)
 }
 
 func (d *duckingAudioSink) BeginTurn(epoch uint64) error {
